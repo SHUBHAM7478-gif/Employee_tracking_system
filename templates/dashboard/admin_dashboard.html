@@ -1,0 +1,595 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Dashboard | Employee Tracking</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <style>
+        body {
+            background: #f4f6f9;
+            font-family: Arial, sans-serif;
+        }
+
+        .navbar {
+            background: #172554;
+        }
+
+        .dashboard-title {
+            font-weight: 700;
+            color: #172554;
+        }
+
+        .stat-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+            height: 100%;
+        }
+
+        .stat-label {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #172554;
+        }
+
+        .table-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        .table thead th {
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .table td {
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+
+        .employee-name {
+            font-weight: 600;
+            color: #172554;
+        }
+
+        .muted-text {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .filter-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- Navbar -->
+
+<nav class="navbar navbar-dark px-3 py-3">
+    <div class="container-fluid">
+
+        <a class="navbar-brand fw-bold" href="{% url 'dashboard:admin_dashboard' %}">
+            Employee Tracking System
+        </a>
+
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+
+            <span class="text-white">
+                Admin Dashboard
+            </span>
+
+            <a
+                href="{% url 'employees:list' %}"
+                class="btn btn-outline-light btn-sm"
+            >
+                Employee List
+            </a>
+
+            <form method="POST" action="{% url 'dashboard:logout' %}">
+                {% csrf_token %}
+
+                <button type="submit" class="btn btn-danger btn-sm">
+                    Logout
+                </button>
+            </form>
+
+        </div>
+
+    </div>
+</nav>
+
+
+<div class="container-fluid px-3 px-md-4 py-4">
+
+    <!-- Dashboard Heading -->
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+
+        <div>
+
+            <h2 class="dashboard-title mb-1">
+                Dashboard Overview
+            </h2>
+
+            <p class="text-secondary mb-0">
+                Attendance summary for {{ today|date:"d M Y" }}
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- Summary Cards -->
+
+    <div class="row g-3 mb-4">
+
+        <!-- Total Employees -->
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="card stat-card">
+
+                <div class="card-body">
+
+                    <p class="stat-label mb-2">
+                        Total Employees
+                    </p>
+
+                    <h3 class="stat-value mb-0">
+                        {{ total_employees }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- Currently Working -->
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="card stat-card">
+
+                <div class="card-body">
+
+                    <p class="stat-label mb-2">
+                        Currently Working
+                    </p>
+
+                    <h3 class="stat-value text-success mb-0">
+                        {{ active_employees }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- Completed Today -->
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="card stat-card">
+
+                <div class="card-body">
+
+                    <p class="stat-label mb-2">
+                        Completed Today
+                    </p>
+
+                    <h3 class="stat-value text-primary mb-0">
+                        {{ completed_employees }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- Not Logged In -->
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="card stat-card">
+
+                <div class="card-body">
+
+                    <p class="stat-label mb-2">
+                        Not Logged In
+                    </p>
+
+                    <h3 class="stat-value text-danger mb-0">
+                        {{ not_logged_in }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- Working Hours Summary -->
+
+    <div class="card stat-card mb-4">
+
+        <div class="card-body">
+
+            <p class="stat-label mb-2">
+                Total Employee Working Hours
+                ({{ selected_date|date:"d M Y" }})
+            </p>
+
+            <h3 class="stat-value mb-0">
+                {{ total_working_hours }} hours
+            </h3>
+
+            <p class="muted-text mt-2 mb-0">
+                Includes elapsed time from currently active sessions.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- Attendance Filters -->
+
+    <div class="card filter-card mb-4">
+
+        <div class="card-body">
+
+            <h5 class="fw-bold mb-3">
+                Filter Attendance
+            </h5>
+
+            <form method="GET" action="{% url 'dashboard:admin_dashboard' %}">
+
+                <div class="row g-3 align-items-end">
+
+                    <!-- Date Filter -->
+
+                    <div class="col-12 col-md-3">
+
+                        <label for="date" class="form-label">
+                            Attendance Date
+                        </label>
+
+                        <input
+                            type="date"
+                            name="date"
+                            id="date"
+                            class="form-control"
+                            value="{{ selected_date|date:'Y-m-d' }}"
+                        >
+
+                    </div>
+
+
+                    <!-- Employee Filter -->
+
+                    <div class="col-12 col-md-3">
+
+                        <label for="employee" class="form-label">
+                            Employee
+                        </label>
+
+                        <select
+                            name="employee"
+                            id="employee"
+                            class="form-select"
+                        >
+
+                            <option value="">
+                                All Employees
+                            </option>
+
+                            {% for employee in employee_options %}
+
+                                <option
+                                    value="{{ employee.user_id }}"
+                                    {% if selected_employee == employee.user_id|stringformat:"s" %}
+                                        selected
+                                    {% endif %}
+                                >
+
+                                    {{ employee.user.get_full_name|default:employee.user.email }}
+                                    ({{ employee.employee_id }})
+
+                                </option>
+
+                            {% endfor %}
+
+                        </select>
+
+                    </div>
+
+
+                    <!-- Department Filter -->
+
+                    <div class="col-12 col-md-3">
+
+                        <label for="department" class="form-label">
+                            Department
+                        </label>
+
+                        <select
+                            name="department"
+                            id="department"
+                            class="form-select"
+                        >
+
+                            <option value="">
+                                All Departments
+                            </option>
+
+                            {% for department in department_options %}
+
+                                <option
+                                    value="{{ department.id }}"
+                                    {% if selected_department == department.id|stringformat:"s" %}
+                                        selected
+                                    {% endif %}
+                                >
+
+                                    {{ department.name }}
+
+                                </option>
+
+                            {% endfor %}
+
+                        </select>
+
+                    </div>
+
+
+                    <!-- Filter Buttons -->
+
+                    <div class="col-12 col-md-3 d-flex gap-2">
+
+                        <button
+                            type="submit"
+                            class="btn btn-primary flex-grow-1"
+                        >
+                            Apply Filters
+                        </button>
+
+                        <a
+                            href="{% url 'dashboard:admin_dashboard' %}"
+                            class="btn btn-outline-secondary"
+                        >
+                            Reset
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+
+    <!-- Employee Attendance Table -->
+
+    <div class="card table-card">
+
+        <div class="card-body">
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+
+                <h5 class="fw-bold mb-0">
+                    Employee Attendance
+                </h5>
+
+                <span class="muted-text">
+                    {{ employee_rows|length }} employees
+                </span>
+
+            </div>
+
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Employee ID</th>
+                            <th>Employee</th>
+                            <th>Department</th>
+                            <th>Designation</th>
+                            <th>Status</th>
+                            <th>Login Time</th>
+                            <th>Working Hours</th>
+                            <th>Location History</th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        {% for row in employee_rows %}
+
+                            <tr>
+
+                                <!-- Employee ID -->
+
+                                <td>
+                                    {{ row.profile.employee_id }}
+                                </td>
+
+
+                                <!-- Employee Details -->
+
+                                <td>
+
+                                    <div class="employee-name">
+
+                                        {{ row.profile.user.get_full_name|default:row.profile.user.email }}
+
+                                    </div>
+
+                                    <div class="muted-text">
+
+                                        {{ row.profile.user.email }}
+
+                                    </div>
+
+                                </td>
+
+
+                                <!-- Department -->
+
+                                <td>
+                                    {{ row.profile.department.name }}
+                                </td>
+
+
+                                <!-- Designation -->
+
+                                <td>
+                                    {{ row.profile.designation }}
+                                </td>
+
+
+                                <!-- Attendance Status -->
+
+                                <td>
+
+                                    {% if row.status == "Active" %}
+
+                                        <span class="badge bg-success">
+                                            Active
+                                        </span>
+
+                                    {% elif row.status == "Completed" %}
+
+                                        <span class="badge bg-primary">
+                                            Completed
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-secondary">
+                                            Not logged in
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- Login Time -->
+
+                                <td>
+
+                                    {% if row.latest_session %}
+
+                                        {{ row.latest_session.login_time|date:"h:i A" }}
+
+                                    {% else %}
+
+                                        —
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- Working Hours -->
+
+                                <td>
+
+                                    <strong>
+                                        {{ row.working_hours }} hrs
+                                    </strong>
+
+                                </td>
+
+
+                                <!-- Location History -->
+
+                                <td>
+
+                                    <a
+                                        href="{% url 'tracking:employee_location_history' row.profile.employee_id %}"
+                                        class="btn btn-sm btn-outline-primary"
+                                    >
+                                        View Locations
+                                    </a>
+
+                                </td>
+
+                            </tr>
+
+
+                        {% empty %}
+
+                            <tr>
+
+                                <td colspan="8" class="text-center py-4 text-secondary">
+
+                                    No employee records found for the selected filters.
+
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+</script>
+
+</body>
+</html>

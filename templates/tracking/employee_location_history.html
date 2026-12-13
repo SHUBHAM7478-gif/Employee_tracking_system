@@ -1,0 +1,557 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+
+    <title>Location History | Employee Tracking</title>
+
+    <!-- Bootstrap -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <!-- Leaflet CSS -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    >
+
+    <style>
+        body {
+            background: #f4f6f9;
+            font-family: Arial, sans-serif;
+        }
+
+        .navbar {
+            background: #172554;
+        }
+
+        .page-title {
+            color: #172554;
+            font-weight: 700;
+        }
+
+        .info-card,
+        .location-card,
+        .map-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        .muted-text {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .table th {
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .table td {
+            vertical-align: middle;
+        }
+
+        .coordinate {
+            font-family: monospace;
+            font-size: 13px;
+        }
+
+        #location-map {
+            width: 100%;
+            height: 450px;
+            border-radius: 10px;
+            z-index: 1;
+        }
+
+        .map-card {
+            overflow: hidden;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark px-3 py-3">
+
+    <div class="container-fluid">
+
+        <span class="navbar-brand fw-bold">
+            Employee Tracking System
+        </span>
+
+        <div class="d-flex align-items-center gap-3">
+
+            <span class="text-white">
+                Admin Dashboard
+            </span>
+
+            <a
+                href="{% url 'dashboard:admin_dashboard' %}"
+                class="btn btn-light btn-sm"
+            >
+                Back to Dashboard
+            </a>
+
+        </div>
+
+    </div>
+
+</nav>
+
+
+<div class="container-fluid px-3 px-md-4 py-4">
+
+    <!-- Page Heading -->
+    <div class="mb-4">
+
+        <h2 class="page-title mb-1">
+            Employee Location History
+        </h2>
+
+        <p class="text-secondary mb-0">
+            GPS tracking records for the selected employee.
+        </p>
+
+    </div>
+
+
+    <!-- Employee Information -->
+    <div class="card info-card mb-4">
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+                <div class="col-12 col-md-4">
+
+                    <div class="muted-text">
+                        Employee Name
+                    </div>
+
+                    <h5 class="fw-bold mb-0">
+                        {{ profile.user.get_full_name|default:profile.user.email }}
+                    </h5>
+
+                </div>
+
+                <div class="col-12 col-md-4">
+
+                    <div class="muted-text">
+                        Employee ID
+                    </div>
+
+                    <h5 class="fw-bold mb-0">
+                        {{ profile.employee_id }}
+                    </h5>
+
+                </div>
+
+                <div class="col-12 col-md-4">
+
+                    <div class="muted-text">
+                        Department
+                    </div>
+
+                    <h5 class="fw-bold mb-0">
+                        {{ profile.department.name }}
+                    </h5>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- Date Filter -->
+    <div class="card info-card mb-4">
+
+        <div class="card-body">
+
+            <form method="GET">
+
+                <div class="row g-3 align-items-end">
+
+                    <div class="col-12 col-md-4">
+
+                        <label for="date" class="form-label">
+                            Select Date
+                        </label>
+
+                        <input
+                            type="date"
+                            name="date"
+                            id="date"
+                            class="form-control"
+                            value="{{ selected_date|date:'Y-m-d' }}"
+                        >
+
+                    </div>
+
+                    <div class="col-12 col-md-3">
+
+                        <button
+                            type="submit"
+                            class="btn btn-primary w-100"
+                        >
+                            Apply Filter
+                        </button>
+
+                    </div>
+
+                    <div class="col-12 col-md-3">
+
+                        <a
+                            href="{% url 'tracking:employee_location_history' profile.employee_id %}"
+                            class="btn btn-outline-secondary w-100"
+                        >
+                            Reset
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+
+    <!-- Location Summary -->
+    <div class="card info-card mb-4">
+
+        <div class="card-body">
+
+            <div class="muted-text mb-1">
+                Total Location Records
+            </div>
+
+            <h3 class="fw-bold text-primary mb-0">
+                {{ total_locations }}
+            </h3>
+
+            <p class="muted-text mt-2 mb-0">
+                Records for {{ selected_date|date:"d M Y" }}
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- Employee Movement Map -->
+    <div class="card map-card mb-4">
+
+        <div class="card-body">
+
+            <h5 class="fw-bold mb-2">
+                Employee Movement Map
+            </h5>
+
+            <p class="text-secondary small">
+                Recorded GPS locations for
+                {{ selected_date|date:"d M Y" }}.
+            </p>
+
+            {% if locations %}
+
+                <div id="location-map"></div>
+
+            {% else %}
+
+                <div class="alert alert-info mb-0">
+                    No GPS locations are available to display on the map.
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- Location History Table -->
+    <div class="card location-card">
+
+        <div class="card-body">
+
+            <h5 class="fw-bold mb-3">
+                Recorded Locations
+            </h5>
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead>
+
+                        <tr>
+                            <th>#</th>
+                            <th>Recorded At</th>
+                            <th>Latitude</th>
+                            <th>Longitude</th>
+                            <th>Accuracy</th>
+                            <th>Area</th>
+                            <th>Locality</th>
+                            <th>City</th>
+                            <th>Address</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for location in locations %}
+
+                            <tr>
+
+                                <td>
+                                    {{ forloop.counter }}
+                                </td>
+
+                                <td>
+                                    {{ location.recorded_at|date:"d M Y, h:i A" }}
+                                </td>
+
+                                <td class="coordinate">
+                                    {{ location.latitude }}
+                                </td>
+
+                                <td class="coordinate">
+                                    {{ location.longitude }}
+                                </td>
+
+                                <td>
+
+                                    {% if location.accuracy != None %}
+                                        {{ location.accuracy|floatformat:2 }} m
+                                    {% else %}
+                                        —
+                                    {% endif %}
+
+                                </td>
+
+                                <td>
+                                    {{ location.area|default:"—" }}
+                                </td>
+
+                                <td>
+                                    {{ location.locality|default:"—" }}
+                                </td>
+
+                                <td>
+                                    {{ location.city|default:"—" }}
+                                </td>
+
+                                <td style="min-width: 220px;">
+                                    {{ location.address|default:"Address unavailable" }}
+                                </td>
+
+                            </tr>
+
+                        {% empty %}
+
+                            <tr>
+
+                                <td
+                                    colspan="9"
+                                    class="text-center py-4 text-secondary"
+                                >
+                                    No location records found for this date.
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- Bootstrap JS -->
+<script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+</script>
+
+
+<!-- Django GPS data -->
+{{ map_locations|json_script:"location-data" }}
+
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+
+<script>
+
+    // Leaflet 1.9.4: ensure the OSM tile requests
+    // use a valid browser Referer policy.
+    L.TileLayer.prototype.options.referrerPolicy =
+        "strict-origin-when-cross-origin";
+
+
+    // Read GPS data from Django.
+    const locationData = JSON.parse(
+        document.getElementById("location-data").textContent
+    );
+
+
+    // Initialize the map only when GPS records exist.
+    const mapContainer = document.getElementById("location-map");
+
+    if (mapContainer && locationData.length > 0) {
+
+        const firstLocation = locationData[0];
+
+        const map = L.map("location-map").setView(
+            [
+                firstLocation.latitude,
+                firstLocation.longitude
+            ],
+            14
+        );
+
+
+        // OpenStreetMap standard tile server.
+        L.tileLayer(
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                maxZoom: 19,
+
+                referrerPolicy: "strict-origin-when-cross-origin",
+
+                attribution:
+                    '&copy; <a href="https://www.openstreetmap.org/copyright">' +
+                    'OpenStreetMap contributors</a>'
+            }
+        ).addTo(map);
+
+
+        const coordinates = [];
+
+
+        // Add GPS markers.
+        locationData.forEach((location, index) => {
+
+            const lat = location.latitude;
+            const lng = location.longitude;
+
+            coordinates.push([lat, lng]);
+
+            const marker = L.marker([lat, lng]).addTo(map);
+
+
+            // Create marker popup.
+            const popup = document.createElement("div");
+
+            const heading = document.createElement("strong");
+
+            heading.textContent = "Location " + (index + 1);
+
+            popup.appendChild(heading);
+
+
+            const details = [
+
+                [
+                    "Recorded at",
+                    new Date(location.recorded_at).toLocaleString()
+                ],
+
+                [
+                    "Accuracy",
+                    location.accuracy !== null
+                        ? location.accuracy + " meters"
+                        : "Unavailable"
+                ],
+
+                ["Area", location.area || "Unavailable"],
+
+                ["Locality", location.locality || "Unavailable"],
+
+                ["City", location.city || "Unavailable"],
+
+                ["Address", location.address || "Unavailable"]
+
+            ];
+
+
+            details.forEach(([label, value]) => {
+
+                const paragraph = document.createElement("p");
+
+                paragraph.style.margin = "5px 0";
+
+                paragraph.textContent = label + ": " + value;
+
+                popup.appendChild(paragraph);
+
+            });
+
+
+            marker.bindPopup(popup);
+
+        });
+
+
+        // Connect GPS points chronologically.
+        if (coordinates.length > 1) {
+
+            const movementPath = L.polyline(
+                coordinates,
+                {
+                    color: "#2563eb",
+                    weight: 4,
+                    opacity: 0.8
+                }
+            ).addTo(map);
+
+
+            map.fitBounds(
+                movementPath.getBounds(),
+                {
+                    padding: [30, 30]
+                }
+            );
+
+        } else {
+
+            map.setView(coordinates[0], 16);
+
+        }
+
+
+        // Correct map sizing after rendering.
+        setTimeout(() => {
+            map.invalidateSize();
+        }, 200);
+
+    }
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,34 @@
+        body {
+            background-color: #f4f6f9;
+        }
+
+        .register-container {
+            max-width: 850px;
+            margin: 50px auto;
+        }
+
+        .register-card {
+            border: none;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .register-header {
+            background-color: #212529;
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .form-label {
+            font-weight: 500;
+        }
+    

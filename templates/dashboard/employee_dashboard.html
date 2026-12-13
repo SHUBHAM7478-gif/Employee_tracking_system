@@ -1,0 +1,653 @@
+
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Employee Dashboard | Employee Tracking System</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <link
+        rel="stylesheet"
+        href="{% static 'dashboard/css/employee_dashboard.css' %}"
+    >
+</head>
+
+<body class="bg-light">
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container">
+
+            <span class="navbar-brand">
+                Employee Tracking System
+            </span>
+
+            <form method="POST" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}
+
+                <button type="submit" class="btn btn-danger btn-sm">
+                    Logout
+                </button>
+            </form>
+
+        </div>
+    </nav>
+
+
+    <div class="container mt-5">
+
+        <!-- Employee Information -->
+        <div class="card shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h3 class="mb-4">
+                    Welcome, {{ request.user.email }}
+                </h3>
+
+                {% if profile %}
+
+                    <div class="row">
+
+                        <div class="col-md-6 mb-3">
+                            <strong>Employee ID:</strong>
+                            {{ profile.employee_id }}
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <strong>Department:</strong>
+                            {{ profile.department.name }}
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <strong>Designation:</strong>
+                            {{ profile.designation }}
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <strong>Phone Number:</strong>
+                            {{ profile.phone_number }}
+                        </div>
+
+                    </div>
+
+                {% else %}
+
+                    <div class="alert alert-warning">
+                        Your employee profile is unavailable.
+                        Please contact your administrator.
+                    </div>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+
+        <!-- Attendance Information -->
+        <div class="card shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h5 class="mb-3">
+                    Attendance Status
+                </h5>
+
+                {% if active_session %}
+
+                    <span class="badge bg-success">
+                        Active
+                    </span>
+
+                    <p class="mt-3 mb-2">
+                        <strong>Login Time:</strong>
+                        {{ active_session.login_time|date:"d M Y, h:i A" }}
+                    </p>
+
+                    <div class="working-hours-container mt-4">
+
+                        <h5>Current Working Hours</h5>
+
+                        <h2
+                            id="working-hours"
+                            class="fw-bold text-success"
+                        >
+                            00:00:00
+                        </h2>
+
+                        <p class="text-muted">
+                            Your working time is updating automatically.
+                        </p>
+
+                    </div>
+
+                    {{ login_timestamp|json_script:"login-timestamp" }}
+
+                {% else %}
+
+                    <span class="badge bg-secondary">
+                        No Active Session
+                    </span>
+
+                    <p class="text-muted mt-3">
+                        You currently have no active attendance session.
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+
+        <!-- GPS Location Tracking -->
+        {% if active_session %}
+
+            <div class="card shadow-sm mb-4">
+
+                <div class="card-body">
+
+                    <h5 class="mb-3">
+                        Location Tracking
+                    </h5>
+
+                    <p>
+                        <strong>Status:</strong>
+
+                        <span
+                            id="location-status"
+                            class="badge bg-warning text-dark"
+                        >
+                            Initializing...
+                        </span>
+                    </p>
+
+                    <p class="mb-2">
+                        <strong>Latitude:</strong>
+                        <span id="latitude">Not available</span>
+                    </p>
+
+                    <p class="mb-2">
+                        <strong>Longitude:</strong>
+                        <span id="longitude">Not available</span>
+                    </p>
+
+                    <p class="mb-2">
+                        <strong>GPS Accuracy:</strong>
+                        <span id="accuracy">Not available</span>
+                    </p>
+
+                    <p class="mb-0">
+                        <strong>Last Successful Update:</strong>
+                        <span id="last-location-update">
+                            Not available
+                        </span>
+                    </p>
+
+                    <p class="text-muted mt-3 mb-0">
+                        Your location is requested when this dashboard opens
+                        and then approximately once every hour while the
+                        dashboard remains active.
+                    </p>
+
+                </div>
+
+            </div>
+
+            <!-- CSRF Token -->
+            <form id="csrf-form" class="d-none">
+                {% csrf_token %}
+            </form>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- JavaScript -->
+    {% if active_session %}
+
+        <script>
+
+            // ==========================================
+            // 1. LIVE WORKING HOURS COUNTER
+            // ==========================================
+
+            const loginTimestamp = JSON.parse(
+                document.getElementById("login-timestamp").textContent
+            );
+
+            const loginDate = new Date(loginTimestamp);
+
+            const workingHoursElement =
+                document.getElementById("working-hours");
+
+
+            function updateWorkingHours() {
+
+                const currentTime = new Date();
+
+                let totalSeconds = Math.floor(
+                    (currentTime.getTime() - loginDate.getTime()) / 1000
+                );
+
+                totalSeconds = Math.max(0, totalSeconds);
+
+                const hours = Math.floor(totalSeconds / 3600);
+
+                const minutes = Math.floor(
+                    (totalSeconds % 3600) / 60
+                );
+
+                const seconds = totalSeconds % 60;
+
+                const formattedTime = [
+                    String(hours).padStart(2, "0"),
+                    String(minutes).padStart(2, "0"),
+                    String(seconds).padStart(2, "0")
+                ].join(":");
+
+                workingHoursElement.textContent = formattedTime;
+
+            }
+
+
+            updateWorkingHours();
+
+            setInterval(updateWorkingHours, 1000);
+
+
+            // ==========================================
+            // 2. GPS LOCATION TRACKING
+            // ==========================================
+
+            const locationStatus =
+                document.getElementById("location-status");
+
+            const latitudeElement =
+                document.getElementById("latitude");
+
+            const longitudeElement =
+                document.getElementById("longitude");
+
+            const accuracyElement =
+                document.getElementById("accuracy");
+
+            const lastUpdateElement =
+                document.getElementById("last-location-update");
+
+
+            // Django API URL
+            const locationApiUrl =
+                "{% url 'tracking:record_location' %}";
+
+
+            // CSRF Token
+            const csrfToken = document.querySelector(
+                "#csrf-form [name=csrfmiddlewaretoken]"
+            ).value;
+
+
+            // One hour in milliseconds
+            const LOCATION_INTERVAL = 60 * 60 * 1000;
+
+
+            let lastLocationAttempt = 0;
+
+            let isLocationRequestInProgress = false;
+
+
+            // ==========================================
+            // 3. UPDATE LOCATION STATUS
+            // ==========================================
+
+            function updateLocationStatus(message, color) {
+
+                locationStatus.textContent = message;
+
+                locationStatus.className =
+                    "badge bg-" + color;
+
+            }
+
+
+            // ==========================================
+            // 4. SEND LOCATION TO DJANGO API
+            // ==========================================
+
+            async function sendLocationToServer(
+                latitude,
+                longitude,
+                accuracy
+            ) {
+
+                try {
+
+                    const response = await fetch(
+                        locationApiUrl,
+                        {
+                            method: "POST",
+
+                            headers: {
+                                "Content-Type": "application/json",
+                                "X-CSRFToken": csrfToken
+                            },
+
+                            body: JSON.stringify({
+                                latitude: latitude,
+                                longitude: longitude,
+                                accuracy: accuracy
+                            }),
+
+                            credentials: "same-origin"
+                        }
+                    );
+
+
+                    // Read response as text first
+                    const responseText = await response.text();
+
+
+                    // Debugging information
+                    console.log("HTTP Status:", response.status);
+
+                    console.log("Response URL:", response.url);
+
+                    console.log(
+                        "Content Type:",
+                        response.headers.get("content-type")
+                    );
+
+                    console.log(
+                        "Server Response:",
+                        responseText
+                    );
+
+
+                    // Convert response text into JSON
+                    let result;
+
+                    try {
+
+                        result = JSON.parse(responseText);
+
+                    } catch (error) {
+
+                        throw new Error(
+                            "Django returned HTML instead of JSON. " +
+                            "Check the Network tab and Console."
+                        );
+
+                    }
+
+
+                    // Check HTTP response status
+                    if (!response.ok) {
+
+                        throw new Error(
+                            result.message ||
+                            "Unable to save location."
+                        );
+
+                    }
+
+
+                    // Successful response
+                    updateLocationStatus(
+                        "Location saved successfully",
+                        "success"
+                    );
+
+
+                    lastUpdateElement.textContent =
+                        new Date(
+                            result.recorded_at
+                        ).toLocaleString();
+
+
+                    console.log(
+                        "Location saved:",
+                        result
+                    );
+
+
+                } catch (error) {
+
+                    updateLocationStatus(
+                        error.message,
+                        "danger"
+                    );
+
+                    console.error(
+                        "Location API error:",
+                        error
+                    );
+
+                }
+
+            }
+
+
+            // ==========================================
+            // 5. GET GPS LOCATION FROM BROWSER
+            // ==========================================
+
+            function captureLocation() {
+
+                if (isLocationRequestInProgress) {
+                    return;
+                }
+
+
+                if (!navigator.geolocation) {
+
+                    updateLocationStatus(
+                        "Geolocation not supported",
+                        "danger"
+                    );
+
+                    return;
+
+                }
+
+
+                isLocationRequestInProgress = true;
+
+                lastLocationAttempt = Date.now();
+
+
+                updateLocationStatus(
+                    "Getting your location...",
+                    "warning"
+                );
+
+
+                navigator.geolocation.getCurrentPosition(
+
+                    // SUCCESS CALLBACK
+                    async function(position) {
+
+                        const latitude =
+                            position.coords.latitude;
+
+                        const longitude =
+                            position.coords.longitude;
+
+                        const accuracy =
+                            position.coords.accuracy;
+
+
+                        latitudeElement.textContent =
+                            latitude.toFixed(7);
+
+                        longitudeElement.textContent =
+                            longitude.toFixed(7);
+
+                        accuracyElement.textContent =
+                            accuracy.toFixed(2) + " meters";
+
+
+                        updateLocationStatus(
+                            "Sending location to server...",
+                            "info"
+                        );
+
+
+                        await sendLocationToServer(
+                            latitude,
+                            longitude,
+                            accuracy
+                        );
+
+
+                        isLocationRequestInProgress = false;
+
+                    },
+
+
+                    // ERROR CALLBACK
+                    function(error) {
+
+                        let message;
+
+
+                        switch (error.code) {
+
+                            case error.PERMISSION_DENIED:
+
+                                message =
+                                    "Location permission denied";
+
+                                break;
+
+
+                            case error.POSITION_UNAVAILABLE:
+
+                                message =
+                                    "Location unavailable";
+
+                                break;
+
+
+                            case error.TIMEOUT:
+
+                                message =
+                                    "Location request timed out";
+
+                                break;
+
+
+                            default:
+
+                                message =
+                                    "Unable to get location";
+
+                        }
+
+
+                        updateLocationStatus(
+                            message,
+                            "danger"
+                        );
+
+
+                        console.error(
+                            "GPS error:",
+                            error.message
+                        );
+
+
+                        isLocationRequestInProgress = false;
+
+                    },
+
+
+                    // GPS OPTIONS
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 20000,
+                        maximumAge: 0
+                    }
+
+                );
+
+            }
+
+
+            // ==========================================
+            // 6. FIRST LOCATION REQUEST
+            // ==========================================
+
+            captureLocation();
+
+
+            // ==========================================
+            // 7. HOURLY LOCATION REQUEST
+            // ==========================================
+
+            setInterval(function() {
+
+                const currentTime = Date.now();
+
+                const elapsedTime =
+                    currentTime - lastLocationAttempt;
+
+
+                if (elapsedTime >= LOCATION_INTERVAL) {
+
+                    captureLocation();
+
+                }
+
+            }, 60 * 1000);
+
+
+            // ==========================================
+            // 8. CHECK WHEN EMPLOYEE RETURNS TO TAB
+            // ==========================================
+
+            document.addEventListener(
+                "visibilitychange",
+                function() {
+
+                    if (document.visibilityState === "visible") {
+
+                        const currentTime = Date.now();
+
+                        const elapsedTime =
+                            currentTime - lastLocationAttempt;
+
+
+                        if (elapsedTime >= LOCATION_INTERVAL) {
+
+                            captureLocation();
+
+                        }
+
+                    }
+
+                }
+            );
+
+        </script>
+
+    {% endif %}
+
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+    </script>
+
+</body>
+
+</html>
