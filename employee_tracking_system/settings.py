@@ -80,20 +80,33 @@ WSGI_APPLICATION = 'employee_tracking_system.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
+# Database configuration
+
+DB_OPTIONS = {
+    "charset": "utf8mb4",
+}
+
+# Use the CA certificate bundle when configured on Render.
+DB_SSL_CA = os.getenv("DB_SSL_CA")
+
+if DB_SSL_CA:
+    DB_OPTIONS["ssl"] = {
+        "ca": DB_SSL_CA,
+    }
+
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': os.getenv("DB_NAME"),
+    "default": {
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": os.getenv("DB_NAME"),
         "USER": os.getenv("DB_USER"),
         "PASSWORD": os.getenv("DB_PASSWORD"),
         "HOST": os.getenv("DB_HOST"),
         "PORT": os.getenv("DB_PORT"),
-        "OPTIONS": {
-            "charset":"utf8mb4"
-        },
+        "OPTIONS": DB_OPTIONS,
         "CONN_MAX_AGE": 60,
     }
 }
+
 
 
 # Password validation
